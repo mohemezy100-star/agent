@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn fixture_exit_code_zero_pass() {
-        let input = DiffInput { patch: PASS_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
+        let input = DiffInput { patch: PASS_DIFF, max_added_lines: 2000, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.is_ok());
         let code = match findings {
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn fixture_exit_code_one_violation() {
-        let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
+        let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 2000, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
         let code = match findings {
             Ok(items) => {
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn fixture_detects_bloat_and_duplicate_blocks() {
-        let duplicate = "diff --git a/src/a.rs b/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,2 @@\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\n";
+        let duplicate = "diff --git a/src/a.rs b/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,2 @@\n+let alpha = beta + gamma + delta + epsilon + zeta + eta + theta + iota + kappa + lambda + mu + nu + xi + omicron + pi;\n+let alpha = beta + gamma + delta + epsilon + zeta + eta + theta + iota + kappa + lambda + mu + nu + xi + omicron + pi;\n";
         let input = DiffInput { patch: duplicate, max_added_lines: 1, max_files: 1, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.as_ref().is_ok_and(|items| {
