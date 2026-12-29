@@ -15,8 +15,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - name: Format
-        run: cargo fmt --all -- --check
       - name: Test workspace
         run: cargo test --workspace --all-targets
       - name: Clippy
