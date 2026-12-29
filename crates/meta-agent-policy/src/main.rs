@@ -61,6 +61,9 @@ fn run() -> Result<i32, String> {
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).into_owned());
     }
+    if args.format != "ndjson" {
+        return Err("only ndjson output is supported".into());
+    }
     let patch = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
     let input = DiffInput {
         patch: &patch,
