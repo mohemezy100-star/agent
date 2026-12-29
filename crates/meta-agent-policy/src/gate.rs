@@ -53,7 +53,8 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
                 fix_hint: "replace with the current stable standard-library API".into(),
             });
         }
-        for token in tokenize(added_line) {
+        let tokens = tokenize(added_line);
+        for token in tokens {
             token_buffer.push((token, current_file.clone(), line));
             if token_buffer.len() < 8 {
                 continue;
