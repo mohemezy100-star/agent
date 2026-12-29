@@ -82,9 +82,10 @@ fn execute(program:&str,args:&[String],input:Option<&str>)->Result<i32,String> {
     Ok(output.status.code().unwrap_or(2).clamp(0,255))
 }
 fn mcp_call(options:&Options)->Result<i32,String> {
-    if options.command.is_empty() || options.tool.is_empty() { return Err("MCP requires --command and --tool".into()); }
+    if options.tool.is_empty() { return Err("MCP requires --tool".into()); }
+    let (program,server_args)=if options.command.is_empty(){configured_adapter("mcp")?}else{(options.command.clone(),options.rest.clone())};
     let arguments:Value=if options.arguments.is_empty(){json!({})}else{serde_json::from_str(&options.arguments).map_err(|e|format!("invalid --arguments JSON: {e}"))?};
-    let mut child=Command::new(&options.command).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
+    let mut child=Command::new(&program).args(&server_args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
         .spawn().map_err(|e|format!("cannot start MCP server: {e}"))?;
     let mut input=child.stdin.take().ok_or("MCP stdin unavailable")?;
     let output=child.stdout.take().ok_or("MCP stdout unavailable")?;
@@ -117,6 +118,7 @@ fn run_adapter(options:&Options)->Result<i32,String> {
     execute(&program,&args,None)
 }
 fn gate(options:&Options)->Result<i32,String> {
+    if options.format!="ndjson" { return Err("ci-gate currently supports --format ndjson only".into()); }
     let patch=if options.patch_file.is_empty() {
         let range=format!("{}..{}",options.base,options.head);
         let output=Command::new("git").args(["diff","--no-ext-diff","--unified=0",&range]).output().map_err(|e|format!("git diff: {e}"))?;
