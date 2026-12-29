@@ -1,0 +1,123 @@
+mod crate_policy;
+mod gate;
+
+pub use crate_policy::evaluate_crate_policy;
+pub use gate::{evaluate_diff, DiffInput};
+
+use std::fmt::Write;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Finding {
+    pub rule_id: &'static str,
+    pub file: String,
+    pub line_start: u64,
+    pub line_end: u64,
+    pub message: String,
+    pub fix_hint: String,
+}
+
+impl Finding {
+    pub fn to_ndjson(&self) -> String {
+        let mut out = String::new();
+        let _ = write!(
+            out,
+            "{{\"rule_id\":\"{}\",\"severity\":\"error\",\"file\":\"{}\",\"line_start\":{},\"line_end\":{},\"message\":\"{}\",\"fix_hint\":\"{}\"}}",
+            escape(self.rule_id),
+            escape(&self.file),
+            self.line_start,
+            self.line_end,
+            escape(&self.message),
+            escape(&self.fix_hint)
+        );
+        out
+    }
+}
+
+fn escape(value: &str) -> String {
+    let mut out = String::new();
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch.is_control() => {
+                let _ = write!(out, "\\u{:04x}", ch as u32);
+            }
+            ch => out.push(ch),
+        }
+    }
+    out
+}
+
+#[derive(Debug)]
+pub enum PolicyError {
+    InvalidInput(String),
+    Io(std::io::Error),
+    Timeout,
+}
+
+impl std::fmt::Display for PolicyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidInput(message) => write!(f, "invalid input: {message}"),
+            Self::Io(error) => write!(f, "I/O error: {error}"),
+            Self::Timeout => write!(f, "diff evaluation exceeded its time budget"),
+        }
+    }
+}
+
+impl From<std::io::Error> for PolicyError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+pub fn exit_code(findings: &[Finding], error: bool) -> i32 {
+    if error { 2 } else if findings.is_empty() { 0 } else { 1 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PASS_DIFF: &str = "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,2 @@\n+fn alpha() {}\n+fn beta() {}\n";
+    const VIOLATION_DIFF: &str = "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,1 @@\n+std::mem::uninitialized();\n";
+
+    #[test]
+    fn fixture_exit_code_zero_pass() {
+        let input = DiffInput { patch: PASS_DIFF, max_added_lines: 500, max_files: 30 };
+        let findings = evaluate_diff(&input);
+        assert!(findings.is_ok());
+        assert_eq!(exit_code(&findings.unwrap_or_default(), false), 0);
+    }
+
+    #[test]
+    fn fixture_exit_code_one_violation() {
+        let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 500, max_files: 30 };
+        let findings = evaluate_diff(&input);
+        assert!(findings.as_ref().is_ok_and(|items| !items.is_empty()));
+        assert_eq!(exit_code(findings.as_ref().map_or(&[], Vec::as_slice), false), 1);
+    }
+
+    #[test]
+    fn fixture_exit_code_two_error() {
+        assert_eq!(exit_code(&[], true), 2);
+    }
+
+    #[test]
+    fn ndjson_escapes_control_characters() {
+        let finding = Finding {
+            rule_id: "DIFF-003",
+            file: "src/a.rs".into(),
+            line_start: 1,
+            line_end: 1,
+            message: "bad \"value\"".into(),
+            fix_hint: "replace\\it".into(),
+        };
+        let line = finding.to_ndjson();
+        assert!(line.contains("\\\"value\\\""));
+        assert!(line.contains("replace\\\\it"));
+    }
+}
