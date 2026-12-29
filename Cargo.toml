@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/meta-agent-core", "crates/meta-agent-policy", "crates/meta-agent-report"]
+members = ["crates/meta-agent-core", "crates/meta-agent-policy", "crates/meta-agent-report", "crates/meta-agent-cli"]
 resolver = "3"
 
 [workspace.package]

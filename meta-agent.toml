@@ -37,3 +37,19 @@ id = "format"
 program = "cargo"
 args = ["fmt", "--all", "--", "--check"]
 timeout_secs = 120
+
+[adapters.codex]
+program = "codex"
+args = ["exec", "--json", "--full-auto"]
+
+[adapters.claude]
+program = "claude"
+args = ["-p", "--output-format", "json"]
+
+[adapters.cli]
+program = "cargo"
+args = ["check", "--workspace"]
+
+[adapters.mcp]
+transport = "stdio"
+protocol = "2025-03-26"
