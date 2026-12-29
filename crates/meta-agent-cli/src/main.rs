@@ -177,8 +177,8 @@ mod tests{
         let fail="diff --git a/src/a.rs b/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,1 @@\n+std::mem::uninitialized();\n";
         let good=evaluate_diff(&DiffInput{patch:pass,max_added_lines:2000,max_files:20,max_ms:250});
         let bad=evaluate_diff(&DiffInput{patch:fail,max_added_lines:2000,max_files:20,max_ms:250});
-        assert_eq!(good.as_ref().map(|v|exit_code(v,false)),Ok(0));
-        assert_eq!(bad.as_ref().map(|v|exit_code(v,false)),Ok(1));
+        assert!(matches!(good,Ok(ref findings) if exit_code(findings,false)==0));
+        assert!(matches!(bad,Ok(ref findings) if exit_code(findings,false)==1));
         assert_eq!(exit_code(&[],true),2);
     }
 }
