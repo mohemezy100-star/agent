@@ -56,7 +56,6 @@ pub fn evaluate_policy_guard(input: &GuardInput<'_>) -> Result<GuardReport, Poli
         }
     }
     for call in input.tool_invocations {
-        let executable = Path::new(&call.command).file_name().and_then(|v| v.to_str()).unwrap_or(&call.command);
         let denied = input.commands.deny.iter().any(|rule| rule.scope == call.scope
             && rule.command == call.command && call.args.starts_with(&rule.args_prefix))
             || call.args.iter().any(|v| v.contains("..") || v.starts_with('/') || v.contains("://"));
