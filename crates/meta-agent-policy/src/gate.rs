@@ -6,6 +6,7 @@ pub struct DiffInput<'a> {
     pub patch: &'a str,
     pub max_added_lines: usize,
     pub max_files: usize,
+    pub max_ms: u64,
 }
 
 pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError> {
@@ -16,13 +17,15 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
     let mut current_file = String::new();
     let mut line = 0u64;
     let mut blocks: HashMap<Vec<String>, (String, u64)> = HashMap::new();
+    let mut token_buffer: Vec<(String, String, u64)> = Vec::new();
 
     for raw in input.patch.lines() {
-        if started.elapsed() > Duration::from_millis(250) {
+        if started.elapsed() > Duration::from_millis(input.max_ms.min(250)) {
             return Err(PolicyError::Timeout);
         }
         if let Some(path) = raw.strip_prefix("+++ b/") {
             current_file = path.to_owned();
+            token_buffer.clear();
             files = files.saturating_add(1);
             continue;
         }
@@ -47,23 +50,26 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
                 fix_hint: "replace with the current stable standard-library API".into(),
             });
         }
-        let tokens = tokenize(added_line);
-        for window in tokens.windows(8) {
-            let key = window.to_vec();
+        for token in tokenize(added_line) {
+            token_buffer.push((token, current_file.clone(), line));
+        }
+        for window in token_buffer.windows(8) {
+            let key: Vec<String> = window.iter().map(|item| item.0.clone()).collect();
+            let (file, start_line) = (&window[0].1, window[0].2);
             if let Some((first_file, first_line)) = blocks.get(&key) {
-                if first_file != &current_file || *first_line != line {
+                if first_file != file || *first_line != start_line {
                     findings.push(Finding {
                         rule_id: "DIFF-002",
-                        file: current_file.clone(),
-                        line_start: line.max(1),
-                        line_end: line.max(1),
+                        file: file.clone(),
+                        line_start: start_line.max(1),
+                        line_end: window[7].2.max(start_line),
                         message: format!("duplicate token block also appears at {first_file}:{first_line}"),
                         fix_hint: "extract shared logic or remove the duplicate block".into(),
                     });
                     break;
                 }
             } else {
-                blocks.insert(key, (current_file.clone(), line));
+                blocks.insert(key, (file.clone(), start_line));
             }
         }
         line = line.saturating_add(1);
