@@ -113,16 +113,28 @@ fn requirement_matches(requirement: &str, locked: &str) -> bool {
     if requirement == "*" || requirement.is_empty() {
         return true;
     }
+    let inclusive_minimum = requirement.starts_with(">=");
     let operator = requirement.chars().next().filter(|ch| matches!(ch, '^' | '~' | '=' | '>'));
-    let minimum = requirement.trim_start_matches(['^', '~', '=', '>', '<', ' ']);
+    let minimum = if inclusive_minimum {
+        &requirement[2..]
+    } else {
+        requirement.trim_start_matches(['^', '~', '=', '>', '<', ' '])
+    };
     let Some(required) = version_tuple(minimum) else { return true };
     let Some(actual) = version_tuple(locked) else { return false };
     match operator {
         Some('=') => actual == required,
-        Some('>') => actual > required,
+        Some('>') if !inclusive_minimum => actual > required,
+        Some('>') => actual >= required,
         Some('~') => actual >= required && actual.0 == required.0 && actual.1 == required.1,
-        _ => actual >= required && (required.0 != 0 || actual.0 == 0)
-            && (required.0 == 0 || actual.0 == required.0),
+        _ => {
+            let compatible = match required {
+                (0, 0, _) => actual.0 == 0 && actual.1 == 0 && actual.2 == required.2,
+                (0, minor, _) => actual.0 == 0 && actual.1 == minor,
+                (major, _, _) => actual.0 == major,
+            };
+            actual >= required && compatible
+        }
     }
 }
 
