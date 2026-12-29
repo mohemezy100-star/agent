@@ -1,0 +1,13 @@
+[package]
+name = "meta-agent-report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "report_bench"
+harness = false
