@@ -1,7 +1,5 @@
 mod crate_policy;
 mod diff_gate;
-mod report;
-pub use report::{benchmark_report, CompressedContext, CompressionStats, CompressorConfig, ContextCompressor, PrReport, PrReporter, ReportInput};
 pub mod guard;
 pub use guard::{evaluate_policy_guard, ChangedFile, CommandPolicy, GuardInput, GuardReport, ScopedCommand, ToolInvocation};
 
