@@ -76,8 +76,11 @@ fn is_filler(line: &str) -> bool {
         .iter().any(|prefix| line.starts_with(prefix))
 }
 fn is_frame(line: &str) -> bool {
-    line.starts_with("at ") || line.starts_with("   at ") || line.starts_with("   0:")
-        || line.starts_with("   1:") || line.starts_with("   2:") || line.starts_with("   3:")
+    let trimmed = line.trim_start();
+    if trimmed.starts_with("at ") { return true; }
+    trimmed.split_once(':').is_some_and(|(number, _)| {
+        !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
+    })
 }
 
 #[derive(Clone, Debug)]
