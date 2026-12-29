@@ -200,6 +200,23 @@ mod tests {
             .is_ok_and(|v| v.findings.iter().any(|f| f.rule_id == "HYG-001")));
         let _ = fs::remove_dir_all(r);
     }
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_targets_outside_repository() {
+        use std::os::unix::fs::symlink;
+        let r = root();
+        let outside = r.with_extension("external");
+        let _ = fs::create_dir_all(&outside);
+        let link = r.join("external-link");
+        if symlink(&outside, &link).is_ok() {
+            let files = [ChangedFile { path:"external-link/secret.rs".into(), content:"safe".into() }];
+            let result = run(&r, &files, &[], &[], &[], &CommandPolicy::default());
+            assert!(result.is_ok_and(|v| v.findings.iter().any(|f| f.rule_id == "HYG-001")));
+        }
+        let _ = fs::remove_dir_all(r);
+        let _ = fs::remove_dir_all(outside);
+    }
+
     #[test]
     fn scoped_allow_and_deny_rules() {
         let r = root();
