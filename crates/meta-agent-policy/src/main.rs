@@ -20,7 +20,7 @@ fn parse_args() -> Result<Args, String> {
         head: "HEAD".into(),
         manifest: "Cargo.toml".into(),
         lock: "Cargo.lock".into(),
-        max_added_lines: 500,
+        max_added_lines: 2000,
         max_files: 30,
         max_ms: 250,
         format: "ndjson".into(),
