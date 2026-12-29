@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meta-agent/finding.schema.json",
+  "title": "Meta-agent finding",
+  "description": "One JSON object per NDJSON line. line_end must be greater than or equal to line_start.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id",
+    "severity",
+    "file",
+    "line_start",
+    "line_end",
+    "message"
+  ],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Z][A-Z0-9]*-[0-9]{3,}$"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["error", "warning", "info"]
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized repository-relative path; absolute paths, drive paths and parent traversal are forbidden.",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)(?!.*[\\u0000-\\u001F\\u007F])[^\\u0000]+$"
+    },
+    "line_start": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "line_end": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fix_hint": {
+      "type": "string"
+    }
+  }
+}

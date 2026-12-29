@@ -1,0 +1,56 @@
+[meta]
+schema_version = 1
+finding_schema = "schemas/finding.schema.json"
+finding_transport = "ndjson"
+
+[workflow]
+stages = ["checkout", "run", "gate", "report"]
+fail_closed = true
+
+[diff_budget]
+max_files = 20
+max_added_lines = 2000
+max_deleted_lines = 2000
+max_patch_bytes = 262144
+
+[context]
+max_bytes = 65536
+
+[policy]
+require_clean_checkout = true
+allow_network = false
+
+[[commands]]
+id = "test"
+program = "cargo"
+args = ["test", "--workspace", "--all-targets"]
+timeout_secs = 600
+
+[[commands]]
+id = "clippy"
+program = "cargo"
+args = ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+timeout_secs = 600
+
+[[commands]]
+id = "format"
+program = "cargo"
+args = ["fmt", "--all", "--", "--check"]
+timeout_secs = 120
+
+[adapters.codex]
+program = "codex"
+args = ["exec", "--json", "--full-auto"]
+
+[adapters.claude]
+program = "claude"
+args = ["-p", "--output-format", "json"]
+
+[adapters.cli]
+program = "cargo"
+args = ["check", "--workspace"]
+
+[adapters.mcp]
+program = "meta-agent-mcp-server"
+transport = "stdio"
+protocol = "2025-03-26"
