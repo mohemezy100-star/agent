@@ -53,7 +53,11 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
         for token in tokenize(added_line) {
             token_buffer.push((token, current_file.clone(), line));
         }
-        for window in token_buffer.windows(8) {
+        for _ in 0..tokenize(added_line).len() {
+            if token_buffer.len() < 8 {
+                continue;
+            }
+            let window = &token_buffer[token_buffer.len() - 8..];
             let key: Vec<String> = window.iter().map(|item| item.0.clone()).collect();
             let (file, start_line) = (&window[0].1, window[0].2);
             if let Some((first_file, first_line)) = blocks.get(&key) {
@@ -71,6 +75,9 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
             } else {
                 blocks.insert(key, (file.clone(), start_line));
             }
+        }
+        if token_buffer.len() > 7 {
+            token_buffer.drain(..token_buffer.len() - 7);
         }
         line = line.saturating_add(1);
     }
