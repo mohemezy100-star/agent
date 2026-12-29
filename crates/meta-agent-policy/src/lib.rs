@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn fixture_exit_code_zero_pass() {
-        let input = DiffInput { patch: PASS_DIFF, max_added_lines: 500, max_files: 30 };
+        let input = DiffInput { patch: PASS_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.is_ok());
         assert_eq!(exit_code(&findings.unwrap_or_default(), false), 0);
@@ -95,10 +95,22 @@ mod tests {
 
     #[test]
     fn fixture_exit_code_one_violation() {
-        let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 500, max_files: 30 };
+        let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.as_ref().is_ok_and(|items| !items.is_empty()));
         assert_eq!(exit_code(findings.as_ref().map_or(&[], Vec::as_slice), false), 1);
+    }
+
+
+    #[test]
+    fn fixture_detects_bloat_and_duplicate_blocks() {
+        let duplicate = "diff --git a/src/a.rs b/src/a.rs\\n+++ b/src/a.rs\\n@@ -0,0 +1,2 @@\\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\\n";
+        let input = DiffInput { patch: duplicate, max_added_lines: 1, max_files: 1, max_ms: 250 };
+        let findings = evaluate_diff(&input);
+        assert!(findings.as_ref().is_ok_and(|items| {
+            items.iter().any(|item| item.rule_id == "DIFF-001")
+                && items.iter().any(|item| item.rule_id == "DIFF-002")
+        }));
     }
 
     #[test]
