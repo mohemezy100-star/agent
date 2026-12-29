@@ -8,7 +8,7 @@ pub struct ToolInvocation { pub scope: String, pub command: String, pub args: Ve
 #[derive(Clone, Debug)]
 pub struct ScopedCommand { pub scope: String, pub command: String, pub args_prefix: Vec<String> }
 #[derive(Clone, Debug, Default)]
-pub struct CommandPolicy { pub allow: Vec<ScopedCommand>, pub deny: Vec<String> }
+pub struct CommandPolicy { pub allow: Vec<ScopedCommand>, pub deny: Vec<ScopedCommand> }
 #[derive(Clone, Debug)]
 pub struct GuardInput<'a> {
     pub repository_root: &'a Path,
@@ -57,7 +57,8 @@ pub fn evaluate_policy_guard(input: &GuardInput<'_>) -> Result<GuardReport, Poli
     }
     for call in input.tool_invocations {
         let executable = Path::new(&call.command).file_name().and_then(|v| v.to_str()).unwrap_or(&call.command);
-        let denied = input.commands.deny.iter().any(|v| v.eq_ignore_ascii_case(executable))
+        let denied = input.commands.deny.iter().any(|rule| rule.scope == call.scope
+            && rule.command == call.command && call.args.starts_with(&rule.args_prefix))
             || call.args.iter().any(|v| v.contains("..") || v.starts_with('/') || v.contains("://"));
         let allowed = input.commands.allow.iter().any(|rule| rule.scope == call.scope
             && rule.command == call.command && call.args.starts_with(&rule.args_prefix));
@@ -203,7 +204,7 @@ mod tests {
     #[test]
     fn scoped_allow_and_deny_rules() {
         let r = root();
-        let policy = CommandPolicy { allow:vec![ScopedCommand { scope:"tests".into(), command:"cargo".into(), args_prefix:vec!["test".into()] }], deny:vec!["rm".into()] };
+        let policy = CommandPolicy { allow:vec![ScopedCommand { scope:"tests".into(), command:"cargo".into(), args_prefix:vec!["test".into()] }], deny:vec![ScopedCommand { scope:"tests".into(), command:"rm".into(), args_prefix:vec![] }] };
         let ok = [ToolInvocation { scope:"tests".into(), command:"cargo".into(), args:vec!["test".into()] }];
         assert!(run(&r, &[], &[], &[], &ok, &policy).is_ok_and(|v| v.findings.is_empty()));
         let bad = [ToolInvocation { scope:"tests".into(), command:"rm".into(), args:vec!["-rf".into()] }];
