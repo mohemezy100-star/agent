@@ -24,8 +24,26 @@ pub fn evaluate_crate_policy(
 
     let dependencies = manifest_dependencies(&manifest);
     let locked = lock_packages(&lock);
+    let sources = rust_sources(manifest_path.parent().unwrap_or_else(|| Path::new(".")))?;
     let mut findings = Vec::new();
     for (name, requirement) in dependencies {
+        let identifier = name.replace('-', "_");
+        let used = sources.iter().any(|source| {
+            source.contains(&format!("{identifier}::"))
+                || source.contains(&format!("use {identifier}"))
+                || source.contains(&format!("#[{identifier}"))
+        });
+        if !used {
+            findings.push(Finding {
+                rule_id: "CRATE-001",
+                file: manifest_path.display().to_string(),
+                line_start: 1,
+                line_end: 1,
+                message: format!("dependency {name} is declared but not referenced by Rust sources"),
+                fix_hint: "remove the unused dependency from workspace dependencies".into(),
+            });
+            continue;
+        }
         let matched = locked.iter().any(|(locked_name, version)| {
             locked_name == &name && requirement_matches(&requirement, version)
         });
@@ -114,4 +132,27 @@ fn version_tuple(version: &str) -> Option<(u64, u64, u64)> {
     let minor = parts.next().unwrap_or("0").parse().ok()?;
     let patch = parts.next().unwrap_or("0").parse().ok()?;
     Some((major, minor, patch))
+}
+
+fn rust_sources(root: &Path) -> Result<Vec<String>, PolicyError> {
+    let mut pending = vec![root.join("crates")];
+    let mut sources = Vec::new();
+    while let Some(directory) = pending.pop() {
+        if !directory.exists() {
+            continue;
+        }
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.is_dir() {
+                let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+                if name != "target" && name != ".git" {
+                    pending.push(path);
+                }
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                sources.push(fs::read_to_string(path)?);
+            }
+        }
+    }
+    Ok(sources)
 }
