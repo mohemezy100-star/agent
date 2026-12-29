@@ -30,11 +30,14 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
             continue;
         }
         if raw.starts_with("@@ ") {
+            token_buffer.clear();
             line = parse_new_line(raw).unwrap_or(1);
             continue;
         }
         let Some(added_line) = raw.strip_prefix('+') else {
-            if !raw.starts_with('-') && !raw.starts_with('\\') {
+            if raw.starts_with('-') {
+                token_buffer.clear();
+            } else if !raw.starts_with('\\') {
                 line = line.saturating_add(1);
             }
             continue;
@@ -52,8 +55,6 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
         }
         for token in tokenize(added_line) {
             token_buffer.push((token, current_file.clone(), line));
-        }
-        for _ in 0..tokenize(added_line).len() {
             if token_buffer.len() < 8 {
                 continue;
             }
@@ -95,14 +96,14 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
             fix_hint: "split the change or remove unnecessary code".into(),
         });
     }
-    if started.elapsed() > Duration::from_millis(250) {
+    if started.elapsed() > Duration::from_millis(input.max_ms.min(250)) {
         return Err(PolicyError::Timeout);
     }
     Ok(findings)
 }
 
 fn parse_new_line(header: &str) -> Option<u64> {
-    let plus = header.split('+').nth(1)?;
+    let (_, plus) = header.split_once('+')?;
     let number = plus.split([',', ' ']).next()?;
     number.parse().ok()
 }
