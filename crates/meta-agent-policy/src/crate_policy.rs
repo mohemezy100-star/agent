@@ -26,10 +26,8 @@ pub fn evaluate_crate_policy(
     let locked = lock_packages(&lock);
     let mut findings = Vec::new();
     for (name, requirement) in dependencies {
-        let major = requirement.trim_start_matches(['^', '~', '=', '>', '<', ' '])
-            .split('.').next().unwrap_or("");
         let matched = locked.iter().any(|(locked_name, version)| {
-            locked_name == &name && version.split('.').next() == Some(major)
+            locked_name == &name && requirement_matches(&requirement, version)
         });
         if !matched {
             findings.push(Finding {
@@ -37,7 +35,7 @@ pub fn evaluate_crate_policy(
                 file: manifest_path.display().to_string(),
                 line_start: 1,
                 line_end: 1,
-                message: format!("dependency {name} ({requirement}) has no matching locked package"),
+                message: format!("dependency {name} ({requirement}) is absent or older than its manifest requirement in Cargo.lock"),
                 fix_hint: "remove unused dependencies or refresh Cargo.lock using cargo update".into(),
             });
         }
@@ -90,4 +88,30 @@ fn lock_packages(source: &str) -> Vec<(String, String)> {
         }
     }
     packages
+}
+
+fn requirement_matches(requirement: &str, locked: &str) -> bool {
+    let requirement = requirement.trim();
+    if requirement == "*" || requirement.is_empty() {
+        return true;
+    }
+    let operator = requirement.chars().next().filter(|ch| matches!(ch, '^' | '~' | '=' | '>'));
+    let minimum = requirement.trim_start_matches(['^', '~', '=', '>', '<', ' ']);
+    let Some(required) = version_tuple(minimum) else { return true };
+    let Some(actual) = version_tuple(locked) else { return false };
+    match operator {
+        Some('=') => actual == required,
+        Some('>') => actual > required,
+        Some('~') => actual >= required && actual.0 == required.0 && actual.1 == required.1,
+        _ => actual >= required && (required.0 != 0 || actual.0 == 0)
+            && (required.0 == 0 || actual.0 == required.0),
+    }
+}
+
+fn version_tuple(version: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = version.split(['.', '-', '+']);
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().unwrap_or("0").parse().ok()?;
+    let patch = parts.next().unwrap_or("0").parse().ok()?;
+    Some((major, minor, patch))
 }
