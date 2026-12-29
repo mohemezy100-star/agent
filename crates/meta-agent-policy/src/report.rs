@@ -175,19 +175,19 @@ fn cap_ndjson(source: &str, limit: usize) -> (String, usize) {
         let needed = line.len().saturating_add(1);
         if output.len().saturating_add(needed) > limit { break; }
         output.push_str(line);
-        output.push('\\n');
+        output.push('\n');
         kept += 1;
     }
     let mut truncated = total.saturating_sub(kept);
     if truncated > 0 {
-        let metadata = format!("{{\\"type\\":\\"truncation\\",\\"truncated_count\\":{truncated}}}\\n");
+        let metadata = format!("{{\"type\":\"truncation\",\"truncated_count\":{truncated}}}\n");
         while !output.is_empty() && output.len().saturating_add(metadata.len()) > limit {
-            let cut = output.trim_end_matches('\\n').rfind('\\n').map(|n| n + 1).unwrap_or(0);
+            let cut = output.trim_end_matches('\n').rfind('\n').map(|n| n + 1).unwrap_or(0);
             output.truncate(cut);
             kept = kept.saturating_sub(1);
             truncated = total.saturating_sub(kept);
         }
-        output.push_str(&format!("{{\\"type\\":\\"truncation\\",\\"truncated_count\\":{truncated}}}\\n"));
+        output.push_str(&format!("{{\"type\":\"truncation\",\"truncated_count\":{truncated}}}\n"));
     }
     (output, truncated)
 }
@@ -208,7 +208,7 @@ mod tests {
         let cases = [
             ("Compiling demo v0.1.0\nerror[E0308]: mismatched types", "error[E0308]: mismatched types"),
             ("at src/lib.rs:4\nat src/lib.rs:4", "at src/lib.rs:4"),
-            ("noise filler\n --> src/main.rs:14:5", " --> src/main.rs:14:5"),
+            ("For more information about this error, try rustc --explain E0308\n --> src/main.rs:14:5", " --> src/main.rs:14:5"),
         ];
         for (input, expected) in cases {
             let actual = ContextCompressor::default().compress(input, &[]);
