@@ -208,6 +208,13 @@ mod tests {
     }
 
     #[test]
+    fn identical_diagnostics_are_not_deduplicated() {
+        let input = "error[E0308]: src/lib.rs:8:2 mismatched types\\nerror[E0308]: src/lib.rs:8:2 mismatched types";
+        let result = ContextCompressor::default().compress(input, &[]);
+        assert_eq!(result.text.matches("error[E0308]").count(), 2);
+    }
+
+    #[test]
     fn unchanged_context_is_removed_without_losing_diagnostics() {
         let unchanged = vec!["unchanged module context".to_owned()];
         let actual = ContextCompressor::default().compress(
