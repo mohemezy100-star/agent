@@ -45,19 +45,38 @@ pub struct Finding {
 impl Finding {
     pub fn validate(&self) -> Result<(), CoreError> {
         let path = self.file.as_str();
+        let first_component = path.split('/').next().unwrap_or_default();
+        let windows_drive = first_component.len() >= 2
+            && first_component.as_bytes()[1] == b':'
+            && first_component.as_bytes()[0].is_ascii_alphabetic();
         let invalid_path = path.is_empty()
             || path.starts_with('/')
             || path.contains('\\')
+            || windows_drive
             || path.chars().any(char::is_control)
             || path.split('/').any(|part| part.is_empty() || part == "." || part == "..");
         if invalid_path {
-            return Err(CoreError::InvalidFinding("file must be a normalized repository-relative path".into()));
+            return Err(CoreError::InvalidFinding(
+                "file must be a normalized repository-relative path".into(),
+            ));
         }
-        if self.rule_id.trim().is_empty() || self.message.trim().is_empty() {
-            return Err(CoreError::InvalidFinding("rule_id and message must be non-empty".into()));
+
+        let valid_rule_id = self.rule_id.split_once('-').is_some_and(|(prefix, suffix)| {
+            let mut bytes = prefix.bytes();
+            matches!(bytes.next(), Some(b'A'..=b'Z'))
+                && bytes.all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+                && suffix.len() >= 3
+                && suffix.bytes().all(|byte| byte.is_ascii_digit())
+        });
+        if !valid_rule_id || self.message.trim().is_empty() {
+            return Err(CoreError::InvalidFinding(
+                "rule_id or message is invalid".into(),
+            ));
         }
         if self.line_start == 0 || self.line_end < self.line_start {
-            return Err(CoreError::InvalidFinding("line range must satisfy 1 <= line_start <= line_end".into()));
+            return Err(CoreError::InvalidFinding(
+                "line range must satisfy 1 <= line_start <= line_end".into(),
+            ));
         }
         Ok(())
     }
@@ -230,4 +249,51 @@ pub trait ContextCompressor {
 
 pub trait PrReporter {
     fn report(&self, report: &PrReport) -> Result<ReportReceipt, CoreError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn finding(file: &str) -> Finding {
+        Finding {
+            rule_id: "ARCH-001".into(),
+            severity: Severity::Error,
+            file: file.into(),
+            line_start: 1,
+            line_end: 1,
+            message: "missing path sandbox".into(),
+            fix_hint: None,
+        }
+    }
+
+    #[test]
+    fn finding_round_trips_as_ndjson() {
+        let original = finding("src/lib.rs");
+        let line = original.to_ndjson_line().expect("valid finding");
+        let decoded = Finding::from_ndjson_line(&line).expect("valid NDJSON");
+        assert_eq!(decoded, original);
+    }
+
+    #[test]
+    fn finding_rejects_parent_traversal() {
+        assert!(finding("../secrets").validate().is_err());
+    }
+
+    #[test]
+    fn workflow_rejects_skipped_stages() {
+        let mut state = WorkflowState::new();
+        assert!(state.transition(WorkflowStage::Reported).is_err());
+        assert_eq!(state.stage(), WorkflowStage::Initialized);
+    }
+
+    #[test]
+    fn workflow_requires_gate_before_report() {
+        let mut state = WorkflowState::new();
+        state.transition(WorkflowStage::CheckedOut).expect("checkout");
+        state.transition(WorkflowStage::Ran).expect("run");
+        state.transition(WorkflowStage::Gated).expect("gate");
+        state.transition(WorkflowStage::Reported).expect("report");
+        assert_eq!(state.stage(), WorkflowStage::Reported);
+    }
 }
