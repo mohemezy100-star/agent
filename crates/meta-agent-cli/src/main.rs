@@ -109,10 +109,10 @@ fn mcp_call(options:&Options)->Result<i32,String> {
     Ok(if value.get("error").is_some() || value.pointer("/result/isError")==Some(&Value::Bool(true)){1}else{0})
 }
 fn run_adapter(options:&Options)->Result<i32,String> {
-    if options.prompt.trim().is_empty() && options.adapter!="mcp" { return Err("--prompt is required".into()); }
     if options.adapter=="mcp" { return mcp_call(options); }
+    if options.adapter!="cli" && options.prompt.trim().is_empty() { return Err("--prompt is required".into()); }
     let (program,mut args)=if options.command.is_empty(){configured_adapter(&options.adapter)?}else{(options.command.clone(),options.rest.clone())};
-    if options.adapter=="cli" && !options.command.is_empty() { return execute(&program,&args,None); }
+    if options.adapter=="cli" { return execute(&program,&args,None); }
     args.push(options.prompt.clone());
     execute(&program,&args,None)
 }
@@ -163,8 +163,8 @@ fn main()->ExitCode {
 mod tests{
     use super::*;
     #[test] fn codex_and_claude_are_configured_adapters(){
-        assert!(configured_adapter("codex").is_err() || configured_adapter("codex").is_ok());
-        assert!(configured_adapter("claude").is_err() || configured_adapter("claude").is_ok());
+        assert_eq!(configured_adapter("codex").map(|v|v.0).as_deref(),Ok("codex"));
+        assert_eq!(configured_adapter("claude").map(|v|v.0).as_deref(),Ok("claude"));
     }
     #[test] fn invalid_adapter_is_an_error(){
         let options=Options{adapter:"missing".into(),prompt:"task".into(),..Options::default()};
