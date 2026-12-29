@@ -26,8 +26,8 @@
     "file": {
       "type": "string",
       "minLength": 1,
-      "description": "Normalized repository-relative path; absolute paths and parent traversal are forbidden.",
-      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^\\u0000]+$"
+      "description": "Normalized repository-relative path; absolute paths, drive paths and parent traversal are forbidden.",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)(?!.*[\\u0000-\\u001F\\u007F])[^\\u0000]+$"
     },
     "line_start": {
       "type": "integer",
