@@ -1,8 +1,20 @@
 mod crate_policy;
-mod gate;
+mod diff_gate;
 
 pub use crate_policy::evaluate_crate_policy;
-pub use gate::{evaluate_diff, DiffInput};
+pub struct CratePolicy;
+impl CratePolicy {
+    pub fn evaluate(manifest: &std::path::Path, lock: &std::path::Path) -> Result<Vec<Finding>, PolicyError> {
+        evaluate_crate_policy(manifest, lock)
+    }
+}
+pub use diff_gate::{evaluate_diff, DiffInput};
+pub struct DiffGate;
+impl DiffGate {
+    pub fn evaluate(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError> {
+        evaluate_diff(input)
+    }
+}
 
 use std::fmt::Write;
 
