@@ -155,80 +155,54 @@ impl Default for WorkflowState {
 }
 
 #[derive(Clone, Debug)]
-pub struct CheckoutRequest {
-    pub repo_root: PathBuf,
-    pub worktree: PathBuf,
-    pub base_ref: String,
-}
+pub struct CheckoutRequest { pub repo_root: PathBuf, pub worktree: PathBuf, pub base_ref: String }
 
 #[derive(Clone, Debug)]
-pub struct Checkout {
-    pub root: PathBuf,
-    pub base_sha: String,
-    pub head_sha: String,
-}
+pub struct Checkout { pub root: PathBuf, pub base_sha: String, pub head_sha: String }
 
 #[derive(Clone, Debug)]
 pub struct CommandTemplate {
-    pub program: String,
-    pub args: Vec<String>,
-    pub env_allowlist: Vec<String>,
-    pub timeout_secs: u64,
+    pub program: String, pub args: Vec<String>,
+    pub env_allowlist: Vec<String>, pub timeout_secs: u64,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct DiffSummary {
-    pub files_changed: u64,
-    pub additions: u64,
-    pub deletions: u64,
-    pub patch_bytes: u64,
+    pub files_changed: u64, pub additions: u64,
+    pub deletions: u64, pub patch_bytes: u64,
 }
 
 #[derive(Clone, Debug)]
 pub struct AgentRun {
-    pub exit_code: Option<i32>,
-    pub stdout: String,
-    pub stderr: String,
-    pub diff: DiffSummary,
+    pub exit_code: Option<i32>, pub stdout: String,
+    pub stderr: String, pub diff: DiffSummary,
 }
 
 #[derive(Clone, Debug)]
 pub struct AgentContext {
-    pub task: String,
-    pub repository_context: String,
+    pub task: String, pub repository_context: String,
     pub prior_findings: Vec<Finding>,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct ContextBudget {
-    pub max_bytes: usize,
-}
+pub struct ContextBudget { pub max_bytes: usize }
 
 #[derive(Clone, Debug)]
 pub struct CompressedContext {
-    pub content: String,
-    pub original_bytes: usize,
-    pub compressed_bytes: usize,
+    pub content: String, pub original_bytes: usize, pub compressed_bytes: usize,
 }
 
 #[derive(Clone, Debug)]
-pub struct GateContext {
-    pub run: AgentRun,
-    pub findings: Vec<Finding>,
-}
+pub struct GateContext { pub run: AgentRun, pub findings: Vec<Finding> }
 
 #[derive(Clone, Debug)]
 pub struct PrReport {
-    pub title: String,
-    pub body: String,
-    pub head_sha: String,
+    pub title: String, pub body: String, pub head_sha: String,
     pub findings: Vec<Finding>,
 }
 
 #[derive(Clone, Debug)]
-pub struct ReportReceipt {
-    pub url: Option<String>,
-}
+pub struct ReportReceipt { pub url: Option<String> }
 
 pub trait AgentAdapter {
     fn checkout(&self, request: &CheckoutRequest) -> Result<Checkout, CoreError>;
