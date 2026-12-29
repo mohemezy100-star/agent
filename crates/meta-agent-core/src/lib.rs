@@ -58,7 +58,6 @@ impl Finding {
                 "file must be a normalized repository-relative path".into(),
             ));
         }
-
         let valid_rule_id = self.rule_id.split_once('-').is_some_and(|(prefix, suffix)| {
             let mut bytes = prefix.bytes();
             matches!(bytes.next(), Some(b'A'..=b'Z'))
@@ -67,9 +66,7 @@ impl Finding {
                 && suffix.bytes().all(|byte| byte.is_ascii_digit())
         });
         if !valid_rule_id || self.message.trim().is_empty() {
-            return Err(CoreError::InvalidFinding(
-                "rule_id or message is invalid".into(),
-            ));
+            return Err(CoreError::InvalidFinding("rule_id or message is invalid".into()));
         }
         if self.line_start == 0 || self.line_end < self.line_start {
             return Err(CoreError::InvalidFinding(
@@ -116,14 +113,28 @@ impl WorkflowState {
         self.stage
     }
 
+    pub fn gate(&mut self, decision: Result<(), CoreError>) -> Result<(), CoreError> {
+        if self.stage != WorkflowStage::Ran {
+            return Err(CoreError::InvalidTransition { from: self.stage, to: WorkflowStage::Gated });
+        }
+        match decision {
+            Ok(()) => {
+                self.stage = WorkflowStage::Gated;
+                Ok(())
+            }
+            Err(error) => {
+                self.stage = WorkflowStage::Rejected;
+                Err(error)
+            }
+        }
+    }
+
     pub fn transition(&mut self, next: WorkflowStage) -> Result<(), CoreError> {
         let allowed = matches!(
             (self.stage, next),
             (WorkflowStage::Initialized, WorkflowStage::CheckedOut)
                 | (WorkflowStage::CheckedOut, WorkflowStage::Ran)
-                | (WorkflowStage::Ran, WorkflowStage::Gated)
                 | (WorkflowStage::Gated, WorkflowStage::Reported)
-                | (WorkflowStage::Gated, WorkflowStage::Rejected)
                 | (WorkflowStage::Initialized, WorkflowStage::Failed)
                 | (WorkflowStage::CheckedOut, WorkflowStage::Failed)
                 | (WorkflowStage::Ran, WorkflowStage::Failed)
@@ -288,11 +299,21 @@ mod tests {
     }
 
     #[test]
-    fn workflow_requires_gate_before_report() {
+    fn workflow_rejects_failed_gate() {
         let mut state = WorkflowState::new();
         assert!(state.transition(WorkflowStage::CheckedOut).is_ok());
         assert!(state.transition(WorkflowStage::Ran).is_ok());
-        assert!(state.transition(WorkflowStage::Gated).is_ok());
+        assert!(state.gate(Err(CoreError::PolicyDenied("denied".into()))).is_err());
+        assert_eq!(state.stage(), WorkflowStage::Rejected);
+        assert!(state.transition(WorkflowStage::Reported).is_err());
+    }
+
+    #[test]
+    fn workflow_requires_successful_gate_before_report() {
+        let mut state = WorkflowState::new();
+        assert!(state.transition(WorkflowStage::CheckedOut).is_ok());
+        assert!(state.transition(WorkflowStage::Ran).is_ok());
+        assert!(state.gate(Ok(())).is_ok());
         assert!(state.transition(WorkflowStage::Reported).is_ok());
         assert_eq!(state.stage(), WorkflowStage::Reported);
     }
