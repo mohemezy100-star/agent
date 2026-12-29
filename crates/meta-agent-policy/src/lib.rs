@@ -19,7 +19,7 @@ pub struct Finding {
 impl Finding {
     pub fn to_ndjson(&self) -> String {
         let mut out = String::new();
-        let _ = write!(
+        if write!(
             out,
             "{{\"rule_id\":\"{}\",\"severity\":\"error\",\"file\":\"{}\",\"line_start\":{},\"line_end\":{},\"message\":\"{}\",\"fix_hint\":\"{}\"}}",
             escape(self.rule_id),
@@ -28,7 +28,9 @@ impl Finding {
             self.line_end,
             escape(&self.message),
             escape(&self.fix_hint)
-        );
+        ).is_err() {
+            return String::new();
+        }
         out
     }
 }
@@ -43,7 +45,9 @@ fn escape(value: &str) -> String {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             ch if ch.is_control() => {
-                let _ = write!(out, "\\u{:04x}", ch as u32);
+                if write!(out, "\\u{:04x}", ch as u32).is_err() {
+                    return String::new();
+                }
             }
             ch => out.push(ch),
         }
@@ -90,15 +94,25 @@ mod tests {
         let input = DiffInput { patch: PASS_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.is_ok());
-        assert_eq!(exit_code(&findings.unwrap_or_default(), false), 0);
+        let code = match findings {
+            Ok(items) => exit_code(&items, false),
+            Err(_) => 2,
+        };
+        assert_eq!(code, 0);
     }
 
     #[test]
     fn fixture_exit_code_one_violation() {
         let input = DiffInput { patch: VIOLATION_DIFF, max_added_lines: 500, max_files: 30, max_ms: 250 };
         let findings = evaluate_diff(&input);
-        assert!(findings.as_ref().is_ok_and(|items| !items.is_empty()));
-        assert_eq!(exit_code(findings.as_ref().map_or(&[], Vec::as_slice), false), 1);
+        let code = match findings {
+            Ok(items) => {
+                assert!(!items.is_empty());
+                exit_code(&items, false)
+            }
+            Err(_) => 2,
+        };
+        assert_eq!(code, 1);
     }
 
 
