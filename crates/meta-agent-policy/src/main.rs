@@ -10,6 +10,8 @@ struct Args {
     lock: String,
     max_added_lines: usize,
     max_files: usize,
+    max_ms: u64,
+    format: String,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -20,10 +22,15 @@ fn parse_args() -> Result<Args, String> {
         lock: "Cargo.lock".into(),
         max_added_lines: 500,
         max_files: 30,
+        max_ms: 250,
+        format: "ndjson".into(),
     };
-    let mut values = env::args().skip(1);
-    while let Some(flag) = values.next() {
-        let value = values.next().ok_or_else(|| format!("missing value for {flag}"))?;
+    let values: Vec<String> = env::args().skip(1).collect();
+    let mut index = 0;
+    while index < values.len() {
+        let flag = &values[index];
+        let value = values.get(index + 1).ok_or_else(|| format!("missing value for {flag}"))?;
+        index += 2;
         match flag.as_str() {
             "--base" => args.base = value,
             "--head" => args.head = value,
@@ -31,6 +38,13 @@ fn parse_args() -> Result<Args, String> {
             "--lock" => args.lock = value,
             "--max-added-lines" => args.max_added_lines = value.parse().map_err(|_| "invalid line limit")?,
             "--max-files" => args.max_files = value.parse().map_err(|_| "invalid file limit")?,
+            "--max-ms" => {
+                args.max_ms = value.parse().map_err(|_| "invalid time limit")?;
+                if args.max_ms == 0 || args.max_ms > 250 {
+                    return Err("--max-ms must be between 1 and 250".into());
+                }
+            }
+            "--format" if value == "ndjson" => args.format = value.clone(),
             _ => return Err(format!("unknown flag: {flag}")),
         }
     }
@@ -52,6 +66,7 @@ fn run() -> Result<i32, String> {
         patch: &patch,
         max_added_lines: args.max_added_lines,
         max_files: args.max_files,
+        max_ms: args.max_ms,
     };
     let mut findings = evaluate_diff(&input).map_err(|error| error.to_string())?;
     findings.extend(
