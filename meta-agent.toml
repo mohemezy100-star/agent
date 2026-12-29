@@ -51,5 +51,6 @@ program = "cargo"
 args = ["check", "--workspace"]
 
 [adapters.mcp]
+program = "meta-agent-mcp-server"
 transport = "stdio"
 protocol = "2025-03-26"
