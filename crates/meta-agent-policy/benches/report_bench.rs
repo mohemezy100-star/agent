@@ -1,7 +1,7 @@
 use meta_agent_policy::{benchmark_report, ReportInput};
 
 fn main() {
-    let repeated = "Compiling sample v0.1.0\nerror[E0308]: src/lib.rs:14:5 mismatched types\n";
+    let repeated = "at src/lib.rs:14:5\nat src/lib.rs:16:7\n";
     let stdout = repeated.repeat(1_048_576 / repeated.len() + 1);
     let input = ReportInput {
         stdout: &stdout,
