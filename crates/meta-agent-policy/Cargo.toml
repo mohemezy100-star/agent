@@ -1,0 +1,13 @@
+[package]
+name = "meta-agent-policy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "meta-agent-policy"
+path = "src/main.rs"
+
+[lints]
+workspace = true
