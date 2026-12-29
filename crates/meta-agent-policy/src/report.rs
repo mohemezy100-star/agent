@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn one_megabyte_benchmark_meets_retention_and_latency_targets() {
-        let repeated = "Compiling sample v0.1.0\nerror[E0308]: src/lib.rs:14:5 mismatched types\n";
+        let repeated = "at src/lib.rs:14:5\nat src/lib.rs:16:7\n";
         let input = repeated.repeat(1_048_576 / repeated.len() + 1);
         let start = Instant::now();
         let result = ContextCompressor::default().compress(&input, &[]);
