@@ -1,5 +1,7 @@
 mod crate_policy;
 mod diff_gate;
+pub mod guard;
+pub use guard::{evaluate_policy_guard, ChangedFile, CommandPolicy, GuardInput, GuardReport, ScopedCommand, ToolInvocation};
 
 pub use crate_policy::evaluate_crate_policy;
 pub struct CratePolicy;
