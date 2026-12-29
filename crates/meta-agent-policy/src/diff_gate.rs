@@ -56,10 +56,10 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
         let tokens = tokenize(added_line);
         for token in tokens {
             token_buffer.push((token, current_file.clone(), line));
-            if token_buffer.len() < 8 {
+            if token_buffer.len() < 16 {
                 continue;
             }
-            let window = &token_buffer[token_buffer.len() - 8..];
+            let window = &token_buffer[token_buffer.len() - 16..];
             let key: Vec<String> = window.iter().map(|item| item.0.clone()).collect();
             let (file, start_line) = (&window[0].1, window[0].2);
             if let Some((first_file, first_line)) = blocks.get(&key) {
@@ -68,7 +68,7 @@ pub fn evaluate_diff(input: &DiffInput<'_>) -> Result<Vec<Finding>, PolicyError>
                         rule_id: "DIFF-002",
                         file: file.clone(),
                         line_start: start_line.max(1),
-                        line_end: window[7].2.max(start_line),
+                        line_end: window[15].2.max(start_line),
                         message: format!("duplicate token block also appears at {first_file}:{first_line}"),
                         fix_hint: "extract shared logic or remove the duplicate block".into(),
                     });
