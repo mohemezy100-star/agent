@@ -45,10 +45,8 @@ pub struct Finding {
 impl Finding {
     pub fn validate(&self) -> Result<(), CoreError> {
         let path = self.file.as_str();
-        let first_component = path.split('/').next().unwrap_or_default();
-        let windows_drive = first_component.len() >= 2
-            && first_component.as_bytes()[1] == b':'
-            && first_component.as_bytes()[0].is_ascii_alphabetic();
+        let windows_drive = path.as_bytes().get(1) == Some(&b':')
+            && path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
         let invalid_path = path.is_empty()
             || path.starts_with('/')
             || path.contains('\\')
@@ -270,9 +268,11 @@ mod tests {
     #[test]
     fn finding_round_trips_as_ndjson() {
         let original = finding("src/lib.rs");
-        let line = original.to_ndjson_line().expect("valid finding");
-        let decoded = Finding::from_ndjson_line(&line).expect("valid NDJSON");
-        assert_eq!(decoded, original);
+        let encoded = original.to_ndjson_line();
+        assert!(encoded.is_ok());
+        let Ok(line) = encoded else { return };
+        let decoded = Finding::from_ndjson_line(&line);
+        assert_eq!(decoded.as_ref().ok(), Some(&original));
     }
 
     #[test]
@@ -290,10 +290,10 @@ mod tests {
     #[test]
     fn workflow_requires_gate_before_report() {
         let mut state = WorkflowState::new();
-        state.transition(WorkflowStage::CheckedOut).expect("checkout");
-        state.transition(WorkflowStage::Ran).expect("run");
-        state.transition(WorkflowStage::Gated).expect("gate");
-        state.transition(WorkflowStage::Reported).expect("report");
+        assert!(state.transition(WorkflowStage::CheckedOut).is_ok());
+        assert!(state.transition(WorkflowStage::Ran).is_ok());
+        assert!(state.transition(WorkflowStage::Gated).is_ok());
+        assert!(state.transition(WorkflowStage::Reported).is_ok());
         assert_eq!(state.stage(), WorkflowStage::Reported);
     }
 }
