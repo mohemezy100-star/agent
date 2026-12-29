@@ -41,7 +41,7 @@ fn escape(value: &str) -> String {
         match ch {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
+            '\n' => out.push_str("\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             ch if ch.is_control() => {
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn fixture_detects_bloat_and_duplicate_blocks() {
-        let duplicate = "diff --git a/src/a.rs b/src/a.rs\\n+++ b/src/a.rs\\n@@ -0,0 +1,2 @@\\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\\n";
+        let duplicate = "diff --git a/src/a.rs b/src/a.rs\n+++ b/src/a.rs\n@@ -0,0 +1,2 @@\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\n+let alpha = beta + gamma + delta + epsilon + zeta + eta;\n";
         let input = DiffInput { patch: duplicate, max_added_lines: 1, max_files: 1, max_ms: 250 };
         let findings = evaluate_diff(&input);
         assert!(findings.as_ref().is_ok_and(|items| {
