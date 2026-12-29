@@ -42,29 +42,20 @@ impl ContextCompressor {
         let unchanged: HashSet<&str> = unchanged.iter().map(String::as_str).collect();
         let mut seen = HashSet::new();
         let mut output = String::with_capacity(input.len().min(self.config.max_markdown_bytes));
-        let mut last_frame = false;
 
         for line in input.lines() {
             let trimmed = line.trim();
             if trimmed.is_empty() || is_banner(trimmed) || is_filler(trimmed) || unchanged.contains(trimmed) {
                 stats.removed_lines += 1;
-                last_frame = false;
                 continue;
             }
-            if seen.contains(trimmed) {
+            if is_frame(trimmed) && !seen.insert(trimmed) {
                 stats.duplicate_lines += 1;
                 stats.removed_lines += 1;
                 continue;
             }
-            if is_frame(trimmed) && last_frame {
-                stats.duplicate_lines += 1;
-                stats.removed_lines += 1;
-                continue;
-            }
-            seen.insert(trimmed);
             if !output.is_empty() { output.push('\n'); }
             output.push_str(line);
-            last_frame = is_frame(trimmed);
         }
         stats.output_bytes = output.len();
         CompressedContext { text: output, stats }
